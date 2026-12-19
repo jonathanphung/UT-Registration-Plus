@@ -70,8 +70,8 @@ jobs:
       group: discord-pr-${{ needs.verify.outputs.number }}
       queue: max
     env:
-      TAG_REPO: "1299960400053276712"
-      TAG_OPEN: "1340255735321464914"
+      TAG_REPO: "1583766090146783242"
+      TAG_OPEN: "1583766060144918568"
     steps:
       - name: Sync Discord forum post
         env:
@@ -178,6 +178,7 @@ jobs:
               | {
                   thread_name: ((if ($title | length) > $max then ($title | .[:($max - 1)]) + "…" else $title end) + $suffix),
                   content: $content,
+                  applied_tags: [$tag_repo, $tag_open],
                   allowed_mentions: {parse: []}
                 }')
 
