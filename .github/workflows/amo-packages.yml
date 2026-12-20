@@ -1,0 +1,52 @@
+name: AMO packages for 38fff7c0c6b2
+on:
+  push:
+    branches: ['build/amo-38fff7c0c6b2']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 38fff7c0c6b2d05fd0d5aa13c39c98115f0715e0
+          persist-credentials: false
+      - run: git switch -c fix/firefox-amo-obfuscated-code
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@v4
+      - name: Build twice and compare packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/package-firefox-source.mjs
+          sha=$(git rev-parse HEAD)
+          src="package/firefox-review/source-${sha:0:12}.zip"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          for d in first second; do
+            unzip -q "$src" -d "$tmp/$d"
+            (
+              cd "$tmp/$d"
+              grep -F "$sha" README.firefox-review.md
+              node -e 'if(require("./firefox-review-build.json").commit !== process.argv[1]) process.exit(1)' "$sha"
+              node scripts/build-firefox-review.mjs
+              unzip -q package/firefox-review/addon.zip -d extracted
+              test -f extracted/manifest.json
+              diff -qr dist/firefox extracted
+              wasm=$(find extracted -name '*.wasm' -print -quit)
+              cmp node_modules/sql.js/dist/sql-wasm.wasm "$wasm"
+            )
+          done
+          diff -qr "$tmp/first/dist/firefox" "$tmp/second/dist/firefox"
+          diff -qr "$tmp/first/extracted" "$tmp/second/extracted"
+          cp "$tmp/first/package/firefox-review/addon.zip" package/firefox-review/addon.zip
+          shasum -a 256 "$src" package/firefox-review/addon.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amo-38fff7c0c6b2
+          path: package/firefox-review/*.zip
+          if-no-files-found: error
